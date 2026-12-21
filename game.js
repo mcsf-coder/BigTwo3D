@@ -14,7 +14,7 @@ document.body.appendChild(renderer.domElement);
 updateCam();
 
 const emoBar = document.createElement("div");
-emoBar.style.cssText = "position:fixed;top:84px;left:0;right:0;display:flex;justify-content:center;gap:6px;z-index:15";
+emoBar.style.cssText = "position:fixed;bottom:212px;left:0;right:0;display:flex;justify-content:center;gap:6px;z-index:15";
 document.body.appendChild(emoBar);
 
 const banner = document.createElement("div");
