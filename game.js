@@ -1,34 +1,20 @@
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x0f172a);
+scene.background = new THREE.Color(0x0b1120);
 const cam = new THREE.PerspectiveCamera(46, innerWidth/innerHeight, 0.1, 100);
-function updateCam(){
-  const port = innerWidth < innerHeight;
-  cam.aspect = innerWidth/innerHeight; cam.updateProjectionMatrix();
-  cam.position.set(0, port ? 10.8 : 8.5, port ? 11.4 : 9.5);
-  cam.lookAt(0, 0, port ? 0.5 : 0.8);
-  renderer.setSize(innerWidth, innerHeight);
-}
 const renderer = new THREE.WebGLRenderer({antialias:true});
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 document.body.appendChild(renderer.domElement);
+function updateCam(){
+  const port = innerWidth < innerHeight;
+  cam.aspect = innerWidth/innerHeight; cam.updateProjectionMatrix();
+  cam.position.set(0, port ? 10.8 : 8.4, port ? 11.4 : 9.4);
+  cam.lookAt(0, 0, port ? 0.5 : 0.7);
+  renderer.setSize(innerWidth, innerHeight);
+}
 updateCam();
 
-const emoBar = document.createElement("div");
-emoBar.style.cssText = "position:fixed;bottom:212px;left:0;right:0;display:flex;justify-content:center;gap:6px;z-index:15";
-document.body.appendChild(emoBar);
-
-const winBox = document.createElement("div");
-winBox.style.cssText = "display:none;position:fixed;top:36%;left:50%;transform:translate(-50%,-50%);background:rgba(15,23,42,.92);color:#fde047;border:3px solid #facc15;border-radius:18px;padding:18px 26px;font:900 28px sans-serif;text-align:center;box-shadow:0 12px 35px rgba(0,0,0,.75);z-index:35;pointer-events:none";
-document.body.appendChild(winBox);
-let celebratedWin = -1;
-const banner = document.createElement("div");
-banner.style.cssText = "position:fixed;top:124px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.72);color:#fde047;padding:5px 12px;border-radius:99px;font:bold 13px sans-serif;border:1px solid #facc15;z-index:14;white-space:nowrap;pointer-events:none";
-banner.textContent = "Connecting...";
-document.body.appendChild(banner);
-
-scene.add(new THREE.AmbientLight(0xffffff, 0.75));
+scene.add(new THREE.AmbientLight(0xffffff, 0.78));
 const spot = new THREE.DirectionalLight(0xfffbeb, 0.85); spot.position.set(4, 12, 6); scene.add(spot);
-
 const rim = new THREE.Mesh(new THREE.CylinderGeometry(5.5, 5.7, 0.45, 48), new THREE.MeshLambertMaterial({color:0x78350f}));
 rim.position.y = -0.25; scene.add(rim);
 const felt = new THREE.Mesh(new THREE.CylinderGeometry(5.1, 5.1, 0.48, 48), new THREE.MeshLambertMaterial({color:0x065f46}));
@@ -41,47 +27,69 @@ function cardLabel(id){ return RANKS[(id/4)|0] + SUITS[id%4]; }
 function isRed(id){ return id%4===0 || id%4===2; }
 
 let audioCtx = null;
-function playCardSound(cards, isPass){
+function playTone(freq1, freq2, dur, type="triangle"){
   try {
     if(!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
     if(audioCtx.state === "suspended") audioCtx.resume();
-    const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
-    osc.type = isPass ? "sine" : "triangle";
-    osc.frequency.setValueAtTime(isPass ? 220 : 560, audioCtx.currentTime);
-    osc.frequency.exponentialRampToValueAtTime(isPass ? 130 : 140, audioCtx.currentTime + 0.14);
-    gain.gain.setValueAtTime(0.35, audioCtx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.15);
-    osc.connect(gain); gain.connect(audioCtx.destination); osc.start(); osc.stop(audioCtx.currentTime + 0.15);
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = type; o.frequency.setValueAtTime(freq1, audioCtx.currentTime);
+    o.frequency.exponentialRampToValueAtTime(freq2, audioCtx.currentTime + dur);
+    g.gain.setValueAtTime(0.32, audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+    o.connect(g); g.connect(audioCtx.destination); o.start(); o.stop(audioCtx.currentTime + dur);
   } catch(e){}
+}
+function playCardSound(cards, isPass, isLast1, isWin){
+  if(isWin){ playTone(523, 1046, 0.45, "sine"); }
+  else if(isLast1){ playTone(880, 440, 0.35, "sawtooth"); }
+  else { playTone(isPass ? 220 : 580, isPass ? 130 : 140, 0.14); }
   try {
-    if("speechSynthesis" in window && cards && cards.length){
+    if("speechSynthesis" in window){
       speechSynthesis.cancel();
-      const txt = isPass ? "Pass" : (cards.length===2 ? "Pair " : cards.length===3 ? "Triple " : "") + SPOKEN[(cards[cards.length-1]/4)|0];
-      const u = new SpeechSynthesisUtterance(txt); u.rate = 1.1; speechSynthesis.speak(u);
+      const txt = isWin ? "Winner!" : isLast1 ? "Last card!" : isPass ? "Pass" : (cards.length===2?"Pair ":cards.length===3?"Triple ":"") + SPOKEN[(cards[cards.length-1]/4)|0];
+      const u = new SpeechSynthesisUtterance(txt); u.rate = 1.12; speechSynthesis.speak(u);
     }
   } catch(e){}
 }
 
-function makeCardTex(id, highlight){
+function makeCardTex(id, hi){
   const c = document.createElement("canvas"); c.width = 128; c.height = 192;
-  const g = c.getContext("2d");
-  g.fillStyle = "#ffffff"; g.fillRect(0,0,128,192);
-  g.strokeStyle = highlight ? "#f59e0b" : "#94a3b8"; g.lineWidth = highlight ? 12 : 6; g.strokeRect(4,4,120,184);
+  const g = c.getContext("2d"); g.fillStyle = "#ffffff"; g.fillRect(0,0,128,192);
+  g.strokeStyle = hi ? "#f59e0b" : "#94a3b8"; g.lineWidth = hi ? 12 : 6; g.strokeRect(4,4,120,184);
   g.fillStyle = isRed(id) ? "#dc2626" : "#0f172a";
-  g.font = "900 66px sans-serif"; g.textAlign = "center";
-  g.fillText(RANKS[(id/4)|0], 64, 78);
+  g.font = "900 66px sans-serif"; g.textAlign = "center"; g.fillText(RANKS[(id/4)|0], 64, 78);
   g.font = "68px sans-serif"; g.fillText(SUITS[id%4], 64, 158);
   return new THREE.CanvasTexture(c);
 }
 
 const cardGeo = new THREE.BoxGeometry(1.05, 0.025, 1.55);
-let tableMeshes = [], renderedCount = 0;
+const backGeo = new THREE.BoxGeometry(0.55, 0.02, 0.8);
+const backMat = new THREE.MeshLambertMaterial({color:0x1d4ed8});
+let tableMeshes = [], flyAnims = [], oppMeshes = [], renderedCount = 0;
+
+function renderOpponents(hands, mySeat){
+  oppMeshes.forEach(m=>scene.remove(m)); oppMeshes = [];
+  const anchors = [[0,3.8,0],[-3.8,0,Math.PI/2],[0,-3.8,0],[3.8,0,Math.PI/2]];
+  for(let s=0;s<4;s++){
+    if(s===mySeat) continue;
+    const cnt = hands[s]?.length || 0, [ax,az,rot] = anchors[s];
+    for(let k=0;k<cnt;k++){
+      const m = new THREE.Mesh(backGeo, backMat);
+      const off = (k - (cnt-1)/2) * 0.22;
+      m.position.set(ax + (rot===0?off:0), 0.04 + k*0.005, az + (rot!==0?off:0));
+      m.rotation.y = rot; scene.add(m); oppMeshes.push(m);
+    }
+  }
+}
+
 function renderPile3D(pile){
   if(!pile || pile.length < renderedCount){ tableMeshes.forEach(m=>scene.remove(m)); tableMeshes = []; renderedCount = 0; }
   if(!pile || !pile.length) return;
+  const origins = [[0,4.5],[-4.5,0],[0,-4.5],[4.5,0]];
   for(let pIdx = renderedCount; pIdx < pile.length; pIdx++){
     const entry = pile[pIdx], isLatest = (pIdx === pile.length - 1);
     const rx = Math.sin(pIdx*7.3)*1.35, rz = Math.cos(pIdx*5.1)*0.95, rRot = Math.sin(pIdx*3.7)*0.55;
+    const [ox, oz] = origins[entry.seat || 0];
     entry.cards.forEach((id, i)=>{
       const m = new THREE.Mesh(cardGeo, [
         new THREE.MeshBasicMaterial({color:0xe2e8f0}), new THREE.MeshBasicMaterial({color:0xe2e8f0}),
@@ -89,28 +97,18 @@ function renderPile3D(pile){
         new THREE.MeshBasicMaterial({color:0xe2e8f0}), new THREE.MeshBasicMaterial({color:0xe2e8f0})
       ]);
       const off = (i - (entry.cards.length-1)/2) * 0.72;
-      m.position.set(rx + off*Math.cos(rRot), 0.02 + tableMeshes.length*0.008, rz - off*Math.sin(rRot));
-      m.rotation.y = rRot + (Math.random()-0.5)*0.12;
+      const tx = rx + off*Math.cos(rRot), ty = 0.02 + tableMeshes.length*0.008, tz = rz - off*Math.sin(rRot);
+      m.position.set(ox, 1.8, oz); m.rotation.y = rRot + (Math.random()-0.5)*0.12;
       scene.add(m); tableMeshes.push(m);
+flyAnims.push({m, sx:ox, sy:1.8, sz:oz, tx, ty, tz, t:0});
+});
+}
+renderedCount = pile.length;
+}
+      flyAnims.push({m, sx:ox, sy:1.8, sz:oz, tx, ty, tz, t:0});
     });
   }
   renderedCount = pile.length;
-}
-
-["😂","🔥","😱","😭","👏","💣"].forEach(em=>{
-  const b = document.createElement("button"); b.textContent = em;
-  b.style.cssText = "font-size:18px;padding:4px 8px;border-radius:99px;background:rgba(0,0,0,.6);border:1px solid #64748b";
-  b.onclick = ()=>{ const s=mySeat>=0?mySeat:0; spawnEmoji(s, em); client.publish(TOPIC, JSON.stringify({type:"EMO", seat:s, em})); };
-  emoBar.appendChild(b);
-});
-
-function spawnEmoji(seat, em){
-  const el = document.createElement("div");
-  el.textContent = `S${seat+1} ${em}`;
-  el.style.cssText = "position:fixed;left:50%;top:42%;transform:translateX(-50%);font:bold 34px sans-serif;color:#fff;text-shadow:0 3px 8px #000;z-index:30;pointer-events:none;transition:transform 1.4s ease-out,opacity 1.4s";
-  document.body.appendChild(el);
-  requestAnimationFrame(()=>{ el.style.transform="translate(-50%,-115px) scale(1.25)"; el.style.opacity="0"; });
-  setTimeout(()=>el.remove(), 1450);
 }
 
 function evalCombo(raw){
@@ -144,11 +142,11 @@ function canBeat(nextCards, prevCards){
   return nc.power > pc.power;
 }
 
-const TOPIC = "mcsf-coder/bigtwo3d/async-table-v3";
+const TOPIC = "mcsf-coder/bigtwo3d/pro-table-v5";
 const myId = localStorage.getItem("bt3d_id") || ("P" + Math.floor(1000 + Math.random()*9000));
 localStorage.setItem("bt3d_id", myId);
-let mySeat = -1, sel = new Set(), lastSoundKey = "", gotRetained = false;
-let state = { seats:[null,null,null,null], scores:[0,0,0,0], hands:[[],[],[],[]], turn:0, lastCards:[], lastBy:-1, passes:0, winner:-1, pile:[], lastNote:"Tap Open Seat to join!" };
+let mySeat = -1, sel = new Set(), lastSoundKey = "", gotRetained = false, celebratedWin = -1;
+let state = { seats:[null,null,null,null], scores:new Array(4).fill(0), hands:[[],[],[],[]], turn:0, lastCards:[], lastBy:-1, passes:0, winner:-1, pile:[], lastNote:"Tap Open Seat to join!" };
 
 const client = mqtt.connect("wss://" + "broker." + "emqx" + ".io:8084/mqtt", {clientId: myId + "_" + Date.now()});
 function pubState(){ client.publish(TOPIC, JSON.stringify({type:"STATE", state}), {retain:true}); }
@@ -166,8 +164,7 @@ function applyAction(seat, kind, cards){
   if(state.winner !== -1 || state.turn !== seat) return;
   if(kind === "PASS"){
     if(!state.lastCards.length) return;
-    state.passes++;
-    state.lastNote = `Seat ${seat+1} Passed`;
+    state.passes++; state.lastNote = `Seat ${seat+1} Passed`;
     if(state.passes >= 3){ state.lastCards = []; state.passes = 0; state.turn = state.lastBy; state.lastNote += ` • S${state.turn+1} free lead!`; }
     else state.turn = (state.turn + 1) % 4;
   } else if(kind === "PLAY"){
@@ -177,23 +174,14 @@ function applyAction(seat, kind, cards){
     state.lastCards = sorted; state.lastBy = seat; state.passes = 0;
     state.pile.push({seat, cards:sorted});
     state.lastNote = `Seat ${seat+1}: ${sorted.map(cardLabel).join(" ")}`;
-    if(state.hands[seat].length === 1){
-      state.lastNote += " • ⚠️ LAST CARD (剩一張)!";
-      try { if("speechSynthesis" in window) speechSynthesis.speak(new SpeechSynthesisUtterance("Last card!")); } catch(e){}
-    }
+    if(state.hands[seat].length === 1) state.lastNote += " • ⚠️ LAST CARD (剩一張)!";
     if(state.hands[seat].length === 0){
       state.winner = seat;
       if(!state.scores) state.scores = new Array(4).fill(0);
       let won = 0;
-      for(let i=0;i<4;i++) if(i!==seat){
-        const rem = state.hands[i].length;
-        const mult = rem===13 ? 3 : rem>=10 ? 2 : 1;
-        const pen = rem * mult;
-        state.scores[i] -= pen; won += pen;
-      }
+      for(let i=0;i<4;i++) if(i!==seat){ const rem=state.hands[i].length, pen=rem*(rem===13?3:rem>=10?2:1); state.scores[i]-=pen; won+=pen; }
       state.scores[seat] += won;
-    }
-    else state.turn = (state.turn + 1) % 4;
+    } else state.turn = (state.turn + 1) % 4;
   }
   pubState();
 }
@@ -210,96 +198,87 @@ function runBotIfNeeded(){
   }, 750);
 }
 
+const emoBar = document.getElementById("emo-bar");
+["😂","🔥","😱","😭","👏","💣"].forEach(em=>{
+  const b = document.createElement("button"); b.textContent = em;
+  b.onclick = ()=>{ const s=mySeat>=0?mySeat:0; spawnEmoji(s, em); client.publish(TOPIC, JSON.stringify({type:"EMO", seat:s, em})); };
+  emoBar.appendChild(b);
+});
+
+function spawnEmoji(seat, em){
+  const el = document.createElement("div"); el.textContent = `S${seat+1} ${em}`;
+  el.style.cssText = "position:fixed;left:50%;top:42%;transform:translateX(-50%);font:bold 34px sans-serif;color:#fff;text-shadow:0 3px 8px #000;z-index:30;pointer-events:none;transition:transform 1.4s ease-out,opacity 1.4s";
+  document.body.appendChild(el);
+  requestAnimationFrame(()=>{ el.style.transform="translate(-50%,-115px) scale(1.25)"; el.style.opacity="0"; });
+  setTimeout(()=>el.remove(), 1450);
+}
+
+function toggleScoreboard(){
+  const m = document.getElementById("sb-modal");
+  if(m.style.display==="block"){ m.style.display="none"; return; }
+  const rows = [0,1,2,3].map(i=>({i, name:i===mySeat?"YOU":(state.seats[i]||"Open"), sc:(state.scores||new Array(4).fill(0))[i]||0})).sort((a,b)=>b.sc-a.sc);
+  m.innerHTML = `<div style="display:flex;justify-content:space-between;margin-bottom:10px"><b style="font-size:18px;color:#fde047">📊 SCOREBOARD</b><button onclick="document.getElementById('sb-modal').style.display='none'" style="background:#dc2626">X</button></div>` +
+    rows.map((r,idx)=>`<div style="display:flex;justify-content:space-between;padding:8px;border-bottom:1px solid #334155;font-size:16px"><span>${["🥇","🥈","🥉","4️⃣"][idx]} S${r.i+1} (${r.name})</span><b>⭐ ${r.sc}</b></div>`).join("");
+  m.style.display = "block";
+}
+
 function renderUI(){
   const seatsEl = document.getElementById("seats"); seatsEl.innerHTML = "";
   for(let i=0;i<4;i++){
-    const occ = state.seats[i] || "Open";
+    const occ = state.seats[i] || "Open", cnt = state.hands[i]?.length || 0, sc = (state.scores||new Array(4).fill(0))[i]||0;
     const d = document.createElement("div");
-    d.className = "seat" + (state.turn===i?" turn":"") + (i===mySeat?" me":"");
-    const sc = (state.scores||[0,0,0,0])[i]||0; d.innerHTML = `<b>S${i+1}: ${i===mySeat?"YOU":occ}</b><br>${state.hands[i]?.length||0}c • ⭐${sc}`;
-    d.onclick = ()=>{ if(i===mySeat){ state.seats[i]=null; mySeat=-1; sel.clear(); pubState(); } else if(!state.seats[i]){ if(mySeat>=0) state.seats[mySeat]=null; state.seats[i]=myId; mySeat=i; if(!state.hands[0].length) newDeal(); else pubState(); } };
+    d.className = "seat" + (state.turn===i?" turn":"") + (i===mySeat?" me":"") + (cnt===1&&state.winner===-1?" last1":"");
+    d.innerHTML = `<b>S${i+1}: ${i===mySeat?"YOU":occ}</b><br>${cnt}c • ⭐${sc}`;
+    d.onclick = ()=>{
+      if(i===mySeat){ state.seats[i]=null; mySeat=-1; sel.clear(); pubState(); }
+      else if(!state.seats[i]){ if(mySeat>=0) state.seats[mySeat]=null; state.seats[i]=myId; mySeat=i; if(!state.hands[0].length) newDeal(); else pubState(); }
+    };
     seatsEl.appendChild(d);
   }
-  const info = document.getElementById("info");
+  const info = document.getElementById("info"), winBox = document.getElementById("win-box");
   if(state.winner !== -1){
     const wName = state.winner===mySeat ? "YOU" : (state.seats[state.winner] || `Seat ${state.winner+1}`);
     info.textContent = `🏆 Seat ${state.winner+1} Wins!`;
-    winBox.innerHTML = `🎉👑 CONGRATS! 👑🎉<br><span style="font-size:34px;color:#fff">SEAT ${state.winner+1} (${wName})</span><br><span style="font-size:18px;color:#4ade80">WINS THE ROUND! 🔥👏</span>`;
+    winBox.innerHTML = `🎉👑 CONGRATS! 👑🎉<br><span style="font-size:32px;color:#fff">SEAT ${state.winner+1} (${wName})</span><br><span style="font-size:17px;color:#4ade80">WINS THE ROUND! 🔥👏</span>`;
     winBox.style.display = "block";
-    if(celebratedWin !== state.pile.length){
-      celebratedWin = state.pile.length;
-      ["🎉","👑","🔥","👏","🥳"].forEach((em, idx)=>setTimeout(()=>spawnEmoji(state.winner, em), idx*220));
-    }
+    if(celebratedWin !== state.pile.length){ celebratedWin = state.pile.length; ["🎉","👑","🔥","👏","🥳"].forEach((em,idx)=>setTimeout(()=>spawnEmoji(state.winner,em),idx*220)); }
   } else {
-    winBox.style.display = "none";
-    celebratedWin = -1;
-    info.textContent = state.turn === mySeat ? `🟢 YOUR TURN (S${mySeat+1})!` : `⏳ Wait for S${state.turn+1} (${mySeat>=0?"You: S"+(mySeat+1):"Tap Open Seat"})`;
+    winBox.style.display = "none"; celebratedWin = -1;
+    info.textContent = state.turn === mySeat ? `🟢 YOUR TURN (S${mySeat+1})!` : `⏳ Wait for S${state.turn+1} (${mySeat>=0?"You: S"+(mySeat+1):"Tap Open"})`;
   }
-  banner.textContent = state.lastNote || "Waiting for play...";
-
+  document.getElementById("banner").textContent = state.lastNote || "Waiting for play...";
   const sk = state.pile.length + ":" + state.lastNote;
   if(sk !== lastSoundKey && state.lastNote && !state.lastNote.startsWith("New Deal")){
-    lastSoundKey = sk;
-    playCardSound(state.lastCards, state.lastNote.includes("Passed"));
+    lastSoundKey = sk; playCardSound(state.lastCards, state.lastNote.includes("Passed"), state.lastNote.includes("LAST CARD"), state.winner!==-1);
   }
-
-  renderPile3D(state.pile);
+  renderOpponents(state.hands, mySeat); renderPile3D(state.pile);
   const handEl = document.getElementById("hand"); handEl.innerHTML = "";
-  const myHand = mySeat >= 0 ? (state.hands[mySeat] || []) : [];
-  myHand.forEach(id=>{
-    const c = document.createElement("div");
-    c.className = "card" + (isRed(id)?" red":"") + (sel.has(id)?" sel":"");
+  (mySeat >= 0 ? (state.hands[mySeat] || []) : []).forEach(id=>{
+    const c = document.createElement("div"); c.className = "card" + (isRed(id)?" red":"") + (sel.has(id)?" sel":"");
     c.innerHTML = `<span>${cardLabel(id)}</span><span style="align-self:flex-end">${cardLabel(id)}</span>`;
     c.onclick = ()=>{ sel.has(id)?sel.delete(id):sel.add(id); renderUI(); };
     handEl.appendChild(c);
   });
 }
 
-client.on("connect", ()=>{
-  client.subscribe(TOPIC);
-  setTimeout(()=>{
-    if(!gotRetained){
-      state.seats[0] = myId; mySeat = 0; newDeal();
-    } else if(mySeat === -1){
-      const open = state.seats.findIndex(s=>!s);
-      if(open !== -1){ state.seats[open] = myId; mySeat = open; pubState(); }
-    }
-  }, 1100);
-});
-
-client.on("message", (_, buf)=>{
-  const msg = JSON.parse(buf.toString());
-  if(msg.type === "STATE"){
-    gotRetained = true; state = msg.state; mySeat = state.seats.indexOf(myId); renderUI();
-    if(mySeat >= 0 && state.seats[state.turn]?.startsWith("BOT")) runBotIfNeeded();
-  } else if(msg.type === "EMO"){ spawnEmoji(msg.seat, msg.em); }
-});
+client.on("connect", ()=>{ client.subscribe(TOPIC); setTimeout(()=>{ if(!gotRetained){ state.seats[0]=myId; mySeat=0; newDeal(); } else if(mySeat===-1){ const open=state.seats.findIndex(s=>!s); if(open!==-1){ state.seats[open]=myId; mySeat=open; pubState(); } } }, 1100); });
+client.on("message", (_, buf)=>{ const msg=JSON.parse(buf.toString()); if(msg.type==="STATE"){ gotRetained=true; state=msg.state; mySeat=state.seats.indexOf(myId); renderUI(); if(mySeat>=0 && state.seats[state.turn]?.startsWith("BOT")) runBotIfNeeded(); } else if(msg.type==="EMO"){ spawnEmoji(msg.seat, msg.em); } });
 
 document.getElementById("b-play").onclick = ()=>{ if(mySeat<0||!sel.size||state.turn!==mySeat) return; const cards=[...sel]; sel.clear(); applyAction(mySeat,"PLAY",cards); };
 document.getElementById("b-pass").onclick = ()=>{ if(mySeat<0||state.turn!==mySeat) return; sel.clear(); applyAction(mySeat,"PASS",[]); };
 document.getElementById("b-clear").onclick = ()=>{ sel.clear(); renderUI(); };
 document.getElementById("b-bot").onclick = ()=>{ const open=state.seats.findIndex(s=>!s); if(open!==-1){ state.seats[open]="BOT"+(open+1); pubState(); } };
+document.getElementById("b-score").onclick = toggleScoreboard;
 document.getElementById("b-new").onclick = newDeal;
-const sbModal = document.createElement("div");
-sbModal.style.cssText = "display:none;position:fixed;inset:18% 10%;background:rgba(15,23,42,.96);border:2px solid #facc15;border-radius:14px;padding:16px;color:#fff;z-index:40;text-align:center";
-document.body.appendChild(sbModal);
-function toggleScoreboard(){
-  if(sbModal.style.display==="block"){ sbModal.style.display="none"; return; }
-  const rows = [0,1,2,3].map(i=>({i, name: i===mySeat?"YOU":(state.seats[i]||"Open"), sc:(state.scores||[0,0,0,0])[i]||0})).sort((a,b)=>b.sc-a.sc);
-  sbModal.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px"><b style="font-size:18px;color:#fde047">📊 SCOREBOARD</b><button onclick="this.parentElement.parentElement.style.display=\x27none\x27" style="background:#dc2626;border:none">X</button></div>` +
-    rows.map((r,idx)=>`<div style="display:flex;justify-content:space-between;padding:8px 10px;border-bottom:1px solid #334155;font-size:16px"><span>${["🥇","🥈","🥉","4️⃣"][idx]} S${r.i+1} (${r.name})</span><b>⭐ ${r.sc} pts</b></div>`).join("");
-  sbModal.style.display = "block";
-}
-const sbBtn = document.createElement("button");
-sbBtn.textContent = "📊 Score";
-sbBtn.style.cssText = "background:#0284c7;border-color:#7dd3fc;margin-left:4px";
-sbBtn.onclick = toggleScoreboard;
-document.getElementById("b-new").parentElement.appendChild(sbBtn);
-
-const rb = document.createElement("button");
-rb.textContent = "Reset Seats";
-rb.style.cssText = "background:#b91c1c;border-color:#fca5a5;margin-left:4px";
-rb.onclick = ()=>{ state.seats=[myId,null,null,null]; state.scores=[0,0,0,0]; mySeat=0; newDeal(); };
-document.getElementById("b-new").parentElement.appendChild(rb);
+document.getElementById("b-reset").onclick = ()=>{ state.seats=[myId,null,null,null]; state.scores=new Array(4).fill(0); mySeat=0; newDeal(); };
 window.addEventListener("resize", updateCam);
-(function animate(){ requestAnimationFrame(animate); renderer.render(scene, cam); })();
+
+(function animate(){
+  requestAnimationFrame(animate);
+  for(let i=flyAnims.length-1;i>=0;i--){
+    const a = flyAnims[i]; a.t = Math.min(1, a.t + 0.08); const e = 1 - Math.pow(1-a.t, 3);
+    a.m.position.set(a.sx+(a.tx-a.sx)*e, a.sy+(a.ty-a.sy)*e + Math.sin(a.t*Math.PI)*0.6, a.sz+(a.tz-a.sz)*e);
+    if(a.t>=1) flyAnims.splice(i,1);
+  }
+  renderer.render(scene, cam);
+})();

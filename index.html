@@ -9,9 +9,18 @@
 <body>
 <div id="top">
   <span id="info">Joining 3D Table...</span>
-  <div><button id="b-bot">+Bot</button> <button id="b-new">New Deal</button></div>
+  <div class="tbtns">
+    <button id="b-bot">+Bot</button>
+    <button id="b-score">📊 Score</button>
+    <button id="b-new">New Deal</button>
+    <button id="b-reset">Reset</button>
+  </div>
 </div>
 <div id="seats"></div>
+<div id="banner">Waiting for play...</div>
+<div id="win-box"></div>
+<div id="sb-modal"></div>
+<div id="emo-bar"></div>
 <div id="controls">
   <button id="b-play" class="act">PLAY</button>
   <button id="b-pass" class="act">PASS</button>
@@ -26,7 +35,7 @@ const p = "https://" + "mcsf-coder." + "github.io/BigTwo3D/";
 function loadJs(u, cb){ const s=document.createElement("script"); s.src=u; s.onload=cb; document.head.appendChild(s); }
 loadJs("https://" + "cdn." + "jsdelivr" + ".net/npm/three@0.160.0/build/three.min.js", ()=>{
   loadJs("https://" + "unpkg." + "com/mqtt@5.3.5/dist/mqtt.min.js", ()=>{
-    loadJs("game.js", ()=>{});
+    loadJs("game.js?v=5", ()=>{});
   });
 });
 </script>
