@@ -276,6 +276,22 @@ document.getElementById("b-pass").onclick = ()=>{ if(mySeat<0||state.turn!==mySe
 document.getElementById("b-clear").onclick = ()=>{ sel.clear(); renderUI(); };
 document.getElementById("b-bot").onclick = ()=>{ const open=state.seats.findIndex(s=>!s); if(open!==-1){ state.seats[open]="BOT"+(open+1); pubState(); } };
 document.getElementById("b-new").onclick = newDeal;
+const sbModal = document.createElement("div");
+sbModal.style.cssText = "display:none;position:fixed;inset:18% 10%;background:rgba(15,23,42,.96);border:2px solid #facc15;border-radius:14px;padding:16px;color:#fff;z-index:40;text-align:center";
+document.body.appendChild(sbModal);
+function toggleScoreboard(){
+  if(sbModal.style.display==="block"){ sbModal.style.display="none"; return; }
+  const rows = [0,1,2,3].map(i=>({i, name: i===mySeat?"YOU":(state.seats[i]||"Open"), sc:(state.scores||[0,0,0,0])[i]||0})).sort((a,b)=>b.sc-a.sc);
+  sbModal.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px"><b style="font-size:18px;color:#fde047">📊 SCOREBOARD</b><button onclick="this.parentElement.parentElement.style.display=\x27none\x27" style="background:#dc2626;border:none">X</button></div>` +
+    rows.map((r,idx)=>`<div style="display:flex;justify-content:space-between;padding:8px 10px;border-bottom:1px solid #334155;font-size:16px"><span>${["🥇","🥈","🥉","4️⃣"][idx]} S${r.i+1} (${r.name})</span><b>⭐ ${r.sc} pts</b></div>`).join("");
+  sbModal.style.display = "block";
+}
+const sbBtn = document.createElement("button");
+sbBtn.textContent = "📊 Score";
+sbBtn.style.cssText = "background:#0284c7;border-color:#7dd3fc;margin-left:4px";
+sbBtn.onclick = toggleScoreboard;
+document.getElementById("b-new").parentElement.appendChild(sbBtn);
+
 const rb = document.createElement("button");
 rb.textContent = "Reset Seats";
 rb.style.cssText = "background:#b91c1c;border-color:#fca5a5;margin-left:4px";
