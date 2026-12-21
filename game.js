@@ -144,7 +144,7 @@ const TOPIC = "mcsf-coder/bigtwo3d/async-table-v3";
 const myId = localStorage.getItem("bt3d_id") || ("P" + Math.floor(1000 + Math.random()*9000));
 localStorage.setItem("bt3d_id", myId);
 let mySeat = -1, sel = new Set(), lastSoundKey = "", gotRetained = false;
-let state = { seats:[null,null,null,null], hands:[[],[],[],[]], turn:0, lastCards:[], lastBy:-1, passes:0, winner:-1, pile:[], lastNote:"Tap Open Seat to join!" };
+let state = { seats:[null,null,null,null], scores:[0,0,0,0], hands:[[],[],[],[]], turn:0, lastCards:[], lastBy:-1, passes:0, winner:-1, pile:[], lastNote:"Tap Open Seat to join!" };
 
 const client = mqtt.connect("wss://" + "broker." + "emqx" + ".io:8084/mqtt", {clientId: myId + "_" + Date.now()});
 function pubState(){ client.publish(TOPIC, JSON.stringify({type:"STATE", state}), {retain:true}); }
@@ -173,7 +173,18 @@ function applyAction(seat, kind, cards){
     state.lastCards = sorted; state.lastBy = seat; state.passes = 0;
     state.pile.push({seat, cards:sorted});
     state.lastNote = `Seat ${seat+1}: ${sorted.map(cardLabel).join(" ")}`;
-    if(state.hands[seat].length === 0) state.winner = seat;
+    if(state.hands[seat].length === 0){
+      state.winner = seat;
+      if(!state.scores) state.scores =;
+      let won = 0;
+      for(let i=0;i<4;i++) if(i!==seat){
+        const rem = state.hands[i].length;
+        const mult = rem===13 ? 3 : rem>=10 ? 2 : 1;
+        const pen = rem * mult;
+        state.scores[i] -= pen; won += pen;
+      }
+      state.scores[seat] += won;
+    }
     else state.turn = (state.turn + 1) % 4;
   }
   pubState();
@@ -197,7 +208,7 @@ function renderUI(){
     const occ = state.seats[i] || "Open";
     const d = document.createElement("div");
     d.className = "seat" + (state.turn===i?" turn":"") + (i===mySeat?" me":"");
-    d.innerHTML = `<b>S${i+1}: ${i===mySeat?"YOU":occ}</b><br>${state.hands[i]?.length||0} cards`;
+    const sc = (state.scores||[0,0,0,0])[i]||0; d.innerHTML = `<b>S${i+1}: ${i===mySeat?"YOU":occ}</b><br>${state.hands[i]?.length||0}c • ⭐${sc}`;
     d.onclick = ()=>{ if(i===mySeat){ state.seats[i]=null; mySeat=-1; sel.clear(); pubState(); } else if(!state.seats[i]){ if(mySeat>=0) state.seats[mySeat]=null; state.seats[i]=myId; mySeat=i; if(!state.hands[0].length) newDeal(); else pubState(); } };
     seatsEl.appendChild(d);
   }
@@ -253,7 +264,7 @@ document.getElementById("b-new").onclick = newDeal;
 const rb = document.createElement("button");
 rb.textContent = "Reset Seats";
 rb.style.cssText = "background:#b91c1c;border-color:#fca5a5;margin-left:4px";
-rb.onclick = ()=>{ state.seats=[myId,null,null,null]; mySeat=0; newDeal(); };
+rb.onclick = ()=>{ state.seats=[myId,null,null,null]; state.scores=[0,0,0,0]; mySeat=0; newDeal(); };
 document.getElementById("b-new").parentElement.appendChild(rb);
 window.addEventListener("resize", updateCam);
 (function animate(){ requestAnimationFrame(animate); renderer.render(scene, cam); })();
