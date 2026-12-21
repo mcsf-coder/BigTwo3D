@@ -105,12 +105,6 @@ flyAnims.push({m, sx:ox, sy:1.8, sz:oz, tx, ty, tz, t:0});
 }
 renderedCount = pile.length;
 }
-      flyAnims.push({m, sx:ox, sy:1.8, sz:oz, tx, ty, tz, t:0});
-    });
-  }
-  renderedCount = pile.length;
-}
-
 function evalCombo(raw){
   if(!raw || !raw.length) return null;
   const cs = [...raw].sort((a,b)=>a-b), n = cs.length;
