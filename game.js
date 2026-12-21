@@ -177,6 +177,10 @@ function applyAction(seat, kind, cards){
     state.lastCards = sorted; state.lastBy = seat; state.passes = 0;
     state.pile.push({seat, cards:sorted});
     state.lastNote = `Seat ${seat+1}: ${sorted.map(cardLabel).join(" ")}`;
+    if(state.hands[seat].length === 1){
+      state.lastNote += " • ⚠️ LAST CARD (剩一張)!";
+      try { if("speechSynthesis" in window) speechSynthesis.speak(new SpeechSynthesisUtterance("Last card!")); } catch(e){}
+    }
     if(state.hands[seat].length === 0){
       state.winner = seat;
       if(!state.scores) state.scores = new Array(4).fill(0);
