@@ -1,22 +1,33 @@
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x0f172a);
 const cam = new THREE.PerspectiveCamera(46, innerWidth/innerHeight, 0.1, 100);
-cam.position.set(0, 8.5, 9.5); cam.lookAt(0, 0, 0.8);
+function updateCam(){
+  const port = innerWidth < innerHeight;
+  cam.aspect = innerWidth/innerHeight; cam.updateProjectionMatrix();
+  cam.position.set(0, port ? 10.8 : 8.5, port ? 11.4 : 9.5);
+  cam.lookAt(0, 0, port ? 0.5 : 0.8);
+  renderer.setSize(innerWidth, innerHeight);
+}
 const renderer = new THREE.WebGLRenderer({antialias:true});
-renderer.setSize(innerWidth, innerHeight); renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 document.body.appendChild(renderer.domElement);
+updateCam();
+
+const emoBar = document.createElement("div");
+emoBar.style.cssText = "position:fixed;top:84px;left:0;right:0;display:flex;justify-content:center;gap:6px;z-index:15";
+document.body.appendChild(emoBar);
 
 const banner = document.createElement("div");
-banner.style.cssText = "position:fixed;top:92px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.68);color:#fde047;padding:6px 14px;border-radius:99px;font:bold 14px sans-serif;border:1px solid #facc15;z-index:10;pointer-events:none";
-banner.textContent = "Waiting for play...";
+banner.style.cssText = "position:fixed;top:124px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.72);color:#fde047;padding:5px 12px;border-radius:99px;font:bold 13px sans-serif;border:1px solid #facc15;z-index:14;white-space:nowrap;pointer-events:none";
+banner.textContent = "Connecting...";
 document.body.appendChild(banner);
 
-scene.add(new THREE.AmbientLight(0xffffff, 0.72));
+scene.add(new THREE.AmbientLight(0xffffff, 0.75));
 const spot = new THREE.DirectionalLight(0xfffbeb, 0.85); spot.position.set(4, 12, 6); scene.add(spot);
 
-const rim = new THREE.Mesh(new THREE.CylinderGeometry(5.6, 5.8, 0.45, 48), new THREE.MeshLambertMaterial({color:0x78350f}));
+const rim = new THREE.Mesh(new THREE.CylinderGeometry(5.5, 5.7, 0.45, 48), new THREE.MeshLambertMaterial({color:0x78350f}));
 rim.position.y = -0.25; scene.add(rim);
-const felt = new THREE.Mesh(new THREE.CylinderGeometry(5.2, 5.2, 0.48, 48), new THREE.MeshLambertMaterial({color:0x065f46}));
+const felt = new THREE.Mesh(new THREE.CylinderGeometry(5.1, 5.1, 0.48, 48), new THREE.MeshLambertMaterial({color:0x065f46}));
 felt.position.y = -0.24; scene.add(felt);
 
 const RANKS = ["3","4","5","6","7","8","9","10","J","Q","K","A","2"];
@@ -29,20 +40,20 @@ let audioCtx = null;
 function playCardSound(cards, isPass){
   try {
     if(!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if(audioCtx.state === "suspended") audioCtx.resume();
     const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
     osc.type = isPass ? "sine" : "triangle";
-    osc.frequency.setValueAtTime(isPass ? 220 : 520, audioCtx.currentTime);
-    osc.frequency.exponentialRampToValueAtTime(isPass ? 140 : 120, audioCtx.currentTime + 0.12);
-    gain.gain.setValueAtTime(0.22, audioCtx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.13);
-    osc.connect(gain); gain.connect(audioCtx.destination); osc.start(); osc.stop(audioCtx.currentTime + 0.13);
+    osc.frequency.setValueAtTime(isPass ? 220 : 560, audioCtx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(isPass ? 130 : 140, audioCtx.currentTime + 0.14);
+    gain.gain.setValueAtTime(0.35, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.15);
+    osc.connect(gain); gain.connect(audioCtx.destination); osc.start(); osc.stop(audioCtx.currentTime + 0.15);
   } catch(e){}
   try {
-    if("speechSynthesis" in window){
+    if("speechSynthesis" in window && cards && cards.length){
       speechSynthesis.cancel();
       const txt = isPass ? "Pass" : (cards.length===2 ? "Pair " : cards.length===3 ? "Triple " : "") + SPOKEN[(cards[cards.length-1]/4)|0];
-      const u = new SpeechSynthesisUtterance(txt); u.rate = 1.15;
-      speechSynthesis.speak(u);
+      const u = new SpeechSynthesisUtterance(txt); u.rate = 1.1; speechSynthesis.speak(u);
     }
   } catch(e){}
 }
@@ -53,29 +64,27 @@ function makeCardTex(id, highlight){
   g.fillStyle = "#ffffff"; g.fillRect(0,0,128,192);
   g.strokeStyle = highlight ? "#f59e0b" : "#94a3b8"; g.lineWidth = highlight ? 12 : 6; g.strokeRect(4,4,120,184);
   g.fillStyle = isRed(id) ? "#dc2626" : "#0f172a";
-  g.font = "bold 44px sans-serif"; g.textAlign = "center";
-  g.fillText(RANKS[(id/4)|0], 64, 72);
-  g.font = "54px sans-serif"; g.fillText(SUITS[id%4], 64, 142);
+  g.font = "900 66px sans-serif"; g.textAlign = "center";
+  g.fillText(RANKS[(id/4)|0], 64, 78);
+  g.font = "68px sans-serif"; g.fillText(SUITS[id%4], 64, 158);
   return new THREE.CanvasTexture(c);
 }
 
-const cardGeo = new THREE.BoxGeometry(0.95, 0.025, 1.4);
+const cardGeo = new THREE.BoxGeometry(1.05, 0.025, 1.55);
 let tableMeshes = [], renderedCount = 0;
 function renderPile3D(pile){
-  if(!pile || pile.length < renderedCount){
-    tableMeshes.forEach(m=>scene.remove(m)); tableMeshes = []; renderedCount = 0;
-  }
+  if(!pile || pile.length < renderedCount){ tableMeshes.forEach(m=>scene.remove(m)); tableMeshes = []; renderedCount = 0; }
   if(!pile || !pile.length) return;
   for(let pIdx = renderedCount; pIdx < pile.length; pIdx++){
     const entry = pile[pIdx], isLatest = (pIdx === pile.length - 1);
-    const rx = (Math.sin(pIdx*7.3)*1.5), rz = (Math.cos(pIdx*5.1)*1.1), rRot = Math.sin(pIdx*3.7)*0.55;
+    const rx = Math.sin(pIdx*7.3)*1.35, rz = Math.cos(pIdx*5.1)*0.95, rRot = Math.sin(pIdx*3.7)*0.55;
     entry.cards.forEach((id, i)=>{
       const m = new THREE.Mesh(cardGeo, [
         new THREE.MeshBasicMaterial({color:0xe2e8f0}), new THREE.MeshBasicMaterial({color:0xe2e8f0}),
         new THREE.MeshLambertMaterial({map:makeCardTex(id, isLatest)}), new THREE.MeshBasicMaterial({color:0x1e3a8a}),
         new THREE.MeshBasicMaterial({color:0xe2e8f0}), new THREE.MeshBasicMaterial({color:0xe2e8f0})
       ]);
-      const off = (i - (entry.cards.length-1)/2) * 0.65;
+      const off = (i - (entry.cards.length-1)/2) * 0.72;
       m.position.set(rx + off*Math.cos(rRot), 0.02 + tableMeshes.length*0.008, rz - off*Math.sin(rRot));
       m.rotation.y = rRot + (Math.random()-0.5)*0.12;
       scene.add(m); tableMeshes.push(m);
@@ -84,22 +93,19 @@ function renderPile3D(pile){
   renderedCount = pile.length;
 }
 
-const emoBar = document.createElement("div");
-emoBar.style.cssText = "position:fixed;bottom:162px;left:0;right:0;display:flex;justify-content:center;gap:8px;z-index:12";
 ["😂","🔥","😱","😭","👏","💣"].forEach(em=>{
   const b = document.createElement("button"); b.textContent = em;
-  b.style.cssText = "font-size:18px;padding:5px 9px;border-radius:99px;background:rgba(0,0,0,.55);border:1px solid #64748b";
-  b.onclick = ()=>{ spawnEmoji(mySeat>=0?mySeat:0, em); client.publish(TOPIC, JSON.stringify({type:"EMO", seat:mySeat>=0?mySeat:0, em})); };
+  b.style.cssText = "font-size:18px;padding:4px 8px;border-radius:99px;background:rgba(0,0,0,.6);border:1px solid #64748b";
+  b.onclick = ()=>{ const s=mySeat>=0?mySeat:0; spawnEmoji(s, em); client.publish(TOPIC, JSON.stringify({type:"EMO", seat:s, em})); };
   emoBar.appendChild(b);
 });
-document.body.appendChild(emoBar);
 
 function spawnEmoji(seat, em){
   const el = document.createElement("div");
   el.textContent = `S${seat+1} ${em}`;
-  el.style.cssText = `position:fixed;left:${15+seat*22}%;top:42%;font:bold 26px sans-serif;color:#fff;text-shadow:0 2px 6px #000;z-index:30;pointer-events:none;transition:transform 1.4s ease-out,opacity 1.4s`;
+  el.style.cssText = "position:fixed;left:50%;top:42%;transform:translateX(-50%);font:bold 34px sans-serif;color:#fff;text-shadow:0 3px 8px #000;z-index:30;pointer-events:none;transition:transform 1.4s ease-out,opacity 1.4s";
   document.body.appendChild(el);
-  requestAnimationFrame(()=>{ el.style.transform="translateY(-110px) scale(1.25)"; el.style.opacity="0"; });
+  requestAnimationFrame(()=>{ el.style.transform="translate(-50%,-115px) scale(1.25)"; el.style.opacity="0"; });
   setTimeout(()=>el.remove(), 1450);
 }
 
@@ -134,22 +140,21 @@ function canBeat(nextCards, prevCards){
   return nc.power > pc.power;
 }
 
-const TOPIC = "mcsf-coder/bigtwo3d/public-table-v2";
+const TOPIC = "mcsf-coder/bigtwo3d/async-table-v3";
 const myId = localStorage.getItem("bt3d_id") || ("P" + Math.floor(1000 + Math.random()*9000));
 localStorage.setItem("bt3d_id", myId);
-let mySeat = -1, sel = new Set(), lastSoundKey = "";
-let state = { seats:[null,null,null,null], hands:[[],[],[],[]], turn:0, lastCards:[], lastBy:-1, passes:0, winner:-1, pile:[], lastNote:"Waiting for play..." };
+let mySeat = -1, sel = new Set(), lastSoundKey = "", gotRetained = false;
+let state = { seats:[null,null,null,null], hands:[[],[],[],[]], turn:0, lastCards:[], lastBy:-1, passes:0, winner:-1, pile:[], lastNote:"Tap Open Seat to join!" };
 
 const client = mqtt.connect("wss://" + "broker." + "emqx" + ".io:8084/mqtt", {clientId: myId + "_" + Date.now()});
 function pubState(){ client.publish(TOPIC, JSON.stringify({type:"STATE", state}), {retain:true}); }
-function pubAct(act){ client.publish(TOPIC, JSON.stringify({type:"ACT", from:myId, ...act})); }
 
 function newDeal(){
   const deck = Array.from({length:52}, (_,i)=>i).sort(()=>Math.random()-0.5);
   state.hands = [0,1,2,3].map(i=>deck.slice(i*13, (i+1)*13).sort((a,b)=>a-b));
   state.turn = Math.max(0, state.hands.findIndex(h=>h.includes(0)));
   state.lastCards = []; state.lastBy = -1; state.passes = 0; state.winner = -1; state.pile = [];
-  state.lastNote = `New Deal! Seat ${state.turn+1} starts`;
+  state.lastNote = `New Deal! Seat ${state.turn+1}'s turn`;
   sel.clear(); pubState();
 }
 
@@ -159,7 +164,7 @@ function applyAction(seat, kind, cards){
     if(!state.lastCards.length) return;
     state.passes++;
     state.lastNote = `Seat ${seat+1} Passed`;
-    if(state.passes >= 3){ state.lastCards = []; state.passes = 0; state.turn = state.lastBy; state.lastNote += ` • Seat ${state.turn+1} free lead!`; }
+    if(state.passes >= 3){ state.lastCards = []; state.passes = 0; state.turn = state.lastBy; state.lastNote += ` • S${state.turn+1} free lead!`; }
     else state.turn = (state.turn + 1) % 4;
   } else if(kind === "PLAY"){
     if(!canBeat(cards, state.lastCards)) return;
@@ -167,7 +172,7 @@ function applyAction(seat, kind, cards){
     state.hands[seat] = state.hands[seat].filter(c=>!sorted.includes(c));
     state.lastCards = sorted; state.lastBy = seat; state.passes = 0;
     state.pile.push({seat, cards:sorted});
-    state.lastNote = `Seat ${seat+1} played: ${sorted.map(cardLabel).join(" ")}`;
+    state.lastNote = `Seat ${seat+1}: ${sorted.map(cardLabel).join(" ")}`;
     if(state.hands[seat].length === 0) state.winner = seat;
     else state.turn = (state.turn + 1) % 4;
   }
@@ -193,11 +198,13 @@ function renderUI(){
     const d = document.createElement("div");
     d.className = "seat" + (state.turn===i?" turn":"") + (i===mySeat?" me":"");
     d.innerHTML = `<b>S${i+1}: ${i===mySeat?"YOU":occ}</b><br>${state.hands[i]?.length||0} cards`;
-    d.onclick = ()=>{ if(!state.seats[i]){ state.seats[i]=myId; mySeat=i; pubState(); } };
+    d.onclick = ()=>{ if(!state.seats[i]){ state.seats[i]=myId; mySeat=i; if(!state.hands[0].length) newDeal(); else pubState(); } };
     seatsEl.appendChild(d);
   }
   const info = document.getElementById("info");
-  info.textContent = state.winner!==-1 ? `🏆 Seat ${state.winner+1} Wins!` : `${mySeat>=0?"You: S"+(mySeat+1):"Tap Open Seat"} • Turn: S${state.turn+1}`;
+  if(state.winner !== -1) info.textContent = `🏆 Seat ${state.winner+1} Wins!`;
+  else if(mySeat < 0) info.textContent = `Tap an Open Seat • Turn: S${state.turn+1}`;
+  else info.textContent = state.turn === mySeat ? `🟢 YOUR TURN (S${mySeat+1})!` : `⏳ Wait for S${state.turn+1} (You: S${mySeat+1})`;
   banner.textContent = state.lastNote || "Waiting for play...";
 
   const sk = state.pile.length + ":" + state.lastNote;
@@ -221,24 +228,27 @@ function renderUI(){
 client.on("connect", ()=>{
   client.subscribe(TOPIC);
   setTimeout(()=>{
-    if(mySeat === -1){
+    if(!gotRetained){
+      state.seats[0] = myId; mySeat = 0; newDeal();
+    } else if(mySeat === -1){
       const open = state.seats.findIndex(s=>!s);
-      if(open !== -1){ state.seats[open] = myId; mySeat = open; if(!state.hands[0].length) newDeal(); else pubState(); }
+      if(open !== -1){ state.seats[open] = myId; mySeat = open; pubState(); }
     }
-  }, 900);
+  }, 1100);
 });
 
 client.on("message", (_, buf)=>{
   const msg = JSON.parse(buf.toString());
-  if(msg.type === "STATE"){ state = msg.state; mySeat = state.seats.indexOf(myId); renderUI(); if(mySeat === 0) runBotIfNeeded(); }
-  else if(msg.type === "ACT" && mySeat === 0){ applyAction(msg.seat, msg.kind, msg.cards); }
-  else if(msg.type === "EMO"){ spawnEmoji(msg.seat, msg.em); }
+  if(msg.type === "STATE"){
+    gotRetained = true; state = msg.state; mySeat = state.seats.indexOf(myId); renderUI();
+    if(mySeat >= 0 && state.seats[state.turn]?.startsWith("BOT")) runBotIfNeeded();
+  } else if(msg.type === "EMO"){ spawnEmoji(msg.seat, msg.em); }
 });
 
-document.getElementById("b-play").onclick = ()=>{ if(mySeat<0||!sel.size) return; const cards=[...sel]; sel.clear(); mySeat===0?applyAction(0,"PLAY",cards):pubAct({seat:mySeat,kind:"PLAY",cards}); };
-document.getElementById("b-pass").onclick = ()=>{ if(mySeat<0) return; sel.clear(); mySeat===0?applyAction(0,"PASS",[]):pubAct({seat:mySeat,kind:"PASS",cards:[]}); };
+document.getElementById("b-play").onclick = ()=>{ if(mySeat<0||!sel.size||state.turn!==mySeat) return; const cards=[...sel]; sel.clear(); applyAction(mySeat,"PLAY",cards); };
+document.getElementById("b-pass").onclick = ()=>{ if(mySeat<0||state.turn!==mySeat) return; sel.clear(); applyAction(mySeat,"PASS",[]); };
 document.getElementById("b-clear").onclick = ()=>{ sel.clear(); renderUI(); };
 document.getElementById("b-bot").onclick = ()=>{ const open=state.seats.findIndex(s=>!s); if(open!==-1){ state.seats[open]="BOT"+(open+1); pubState(); } };
 document.getElementById("b-new").onclick = newDeal;
-window.addEventListener("resize", ()=>{ cam.aspect=innerWidth/innerHeight; cam.updateProjectionMatrix(); renderer.setSize(innerWidth,innerHeight); });
+window.addEventListener("resize", updateCam);
 (function animate(){ requestAnimationFrame(animate); renderer.render(scene, cam); })();
