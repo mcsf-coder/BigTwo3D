@@ -6,6 +6,11 @@ const renderer = new THREE.WebGLRenderer({antialias:true});
 renderer.setSize(innerWidth, innerHeight); renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 document.body.appendChild(renderer.domElement);
 
+const banner = document.createElement("div");
+banner.style.cssText = "position:fixed;top:92px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.68);color:#fde047;padding:6px 14px;border-radius:99px;font:bold 14px sans-serif;border:1px solid #facc15;z-index:10;pointer-events:none";
+banner.textContent = "Waiting for play...";
+document.body.appendChild(banner);
+
 scene.add(new THREE.AmbientLight(0xffffff, 0.72));
 const spot = new THREE.DirectionalLight(0xfffbeb, 0.85); spot.position.set(4, 12, 6); scene.add(spot);
 
@@ -15,15 +20,38 @@ const felt = new THREE.Mesh(new THREE.CylinderGeometry(5.2, 5.2, 0.48, 48), new 
 felt.position.y = -0.24; scene.add(felt);
 
 const RANKS = ["3","4","5","6","7","8","9","10","J","Q","K","A","2"];
+const SPOKEN = ["Three","Four","Five","Six","Seven","Eight","Nine","Ten","Jack","Queen","King","Ace","Two"];
 const SUITS = ["♦","♣","♥","♠"];
 function cardLabel(id){ return RANKS[(id/4)|0] + SUITS[id%4]; }
 function isRed(id){ return id%4===0 || id%4===2; }
 
-function makeCardTex(id){
+let audioCtx = null;
+function playCardSound(cards, isPass){
+  try {
+    if(!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+    osc.type = isPass ? "sine" : "triangle";
+    osc.frequency.setValueAtTime(isPass ? 220 : 520, audioCtx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(isPass ? 140 : 120, audioCtx.currentTime + 0.12);
+    gain.gain.setValueAtTime(0.22, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.13);
+    osc.connect(gain); gain.connect(audioCtx.destination); osc.start(); osc.stop(audioCtx.currentTime + 0.13);
+  } catch(e){}
+  try {
+    if("speechSynthesis" in window){
+      speechSynthesis.cancel();
+      const txt = isPass ? "Pass" : (cards.length===2 ? "Pair " : cards.length===3 ? "Triple " : "") + SPOKEN[(cards[cards.length-1]/4)|0];
+      const u = new SpeechSynthesisUtterance(txt); u.rate = 1.15;
+      speechSynthesis.speak(u);
+    }
+  } catch(e){}
+}
+
+function makeCardTex(id, highlight){
   const c = document.createElement("canvas"); c.width = 128; c.height = 192;
   const g = c.getContext("2d");
   g.fillStyle = "#ffffff"; g.fillRect(0,0,128,192);
-  g.strokeStyle = "#94a3b8"; g.lineWidth = 6; g.strokeRect(3,3,122,186);
+  g.strokeStyle = highlight ? "#f59e0b" : "#94a3b8"; g.lineWidth = highlight ? 12 : 6; g.strokeRect(4,4,120,184);
   g.fillStyle = isRed(id) ? "#dc2626" : "#0f172a";
   g.font = "bold 44px sans-serif"; g.textAlign = "center";
   g.fillText(RANKS[(id/4)|0], 64, 72);
@@ -31,42 +59,68 @@ function makeCardTex(id){
   return new THREE.CanvasTexture(c);
 }
 
-const cardGeo = new THREE.BoxGeometry(0.95, 0.03, 1.4);
-let tableMeshes = [], handMeshes = [];
-function renderTable3D(cards){
-  tableMeshes.forEach(m=>scene.remove(m)); tableMeshes = [];
-  if(!cards || !cards.length) return;
-  cards.forEach((id, i)=>{
-    const m = new THREE.Mesh(cardGeo, [
-      new THREE.MeshBasicMaterial({color:0xe2e8f0}), new THREE.MeshBasicMaterial({color:0xe2e8f0}),
-      new THREE.MeshLambertMaterial({map:makeCardTex(id)}), new THREE.MeshBasicMaterial({color:0x1e3a8a}),
-      new THREE.MeshBasicMaterial({color:0xe2e8f0}), new THREE.MeshBasicMaterial({color:0xe2e8f0})
-    ]);
-    const off = (i - (cards.length-1)/2) * 0.72;
-    m.position.set(off, 0.03 + i*0.015, 0);
-    m.rotation.y = (Math.random()-0.5)*0.18;
-    scene.add(m); tableMeshes.push(m);
-  });
+const cardGeo = new THREE.BoxGeometry(0.95, 0.025, 1.4);
+let tableMeshes = [], renderedCount = 0;
+function renderPile3D(pile){
+  if(!pile || pile.length < renderedCount){
+    tableMeshes.forEach(m=>scene.remove(m)); tableMeshes = []; renderedCount = 0;
+  }
+  if(!pile || !pile.length) return;
+  for(let pIdx = renderedCount; pIdx < pile.length; pIdx++){
+    const entry = pile[pIdx], isLatest = (pIdx === pile.length - 1);
+    const rx = (Math.sin(pIdx*7.3)*1.5), rz = (Math.cos(pIdx*5.1)*1.1), rRot = Math.sin(pIdx*3.7)*0.55;
+    entry.cards.forEach((id, i)=>{
+      const m = new THREE.Mesh(cardGeo, [
+        new THREE.MeshBasicMaterial({color:0xe2e8f0}), new THREE.MeshBasicMaterial({color:0xe2e8f0}),
+        new THREE.MeshLambertMaterial({map:makeCardTex(id, isLatest)}), new THREE.MeshBasicMaterial({color:0x1e3a8a}),
+        new THREE.MeshBasicMaterial({color:0xe2e8f0}), new THREE.MeshBasicMaterial({color:0xe2e8f0})
+      ]);
+      const off = (i - (entry.cards.length-1)/2) * 0.65;
+      m.position.set(rx + off*Math.cos(rRot), 0.02 + tableMeshes.length*0.008, rz - off*Math.sin(rRot));
+      m.rotation.y = rRot + (Math.random()-0.5)*0.12;
+      scene.add(m); tableMeshes.push(m);
+    });
+  }
+  renderedCount = pile.length;
+}
+
+const emoBar = document.createElement("div");
+emoBar.style.cssText = "position:fixed;bottom:162px;left:0;right:0;display:flex;justify-content:center;gap:8px;z-index:12";
+["😂","🔥","😱","😭","👏","💣"].forEach(em=>{
+  const b = document.createElement("button"); b.textContent = em;
+  b.style.cssText = "font-size:18px;padding:5px 9px;border-radius:99px;background:rgba(0,0,0,.55);border:1px solid #64748b";
+  b.onclick = ()=>{ spawnEmoji(mySeat>=0?mySeat:0, em); client.publish(TOPIC, JSON.stringify({type:"EMO", seat:mySeat>=0?mySeat:0, em})); };
+  emoBar.appendChild(b);
+});
+document.body.appendChild(emoBar);
+
+function spawnEmoji(seat, em){
+  const el = document.createElement("div");
+  el.textContent = `S${seat+1} ${em}`;
+  el.style.cssText = `position:fixed;left:${15+seat*22}%;top:42%;font:bold 26px sans-serif;color:#fff;text-shadow:0 2px 6px #000;z-index:30;pointer-events:none;transition:transform 1.4s ease-out,opacity 1.4s`;
+  document.body.appendChild(el);
+  requestAnimationFrame(()=>{ el.style.transform="translateY(-110px) scale(1.25)"; el.style.opacity="0"; });
+  setTimeout(()=>el.remove(), 1450);
 }
 
 function evalCombo(raw){
   if(!raw || !raw.length) return null;
   const cs = [...raw].sort((a,b)=>a-b), n = cs.length;
   const r = cs.map(c=>(c/4)|0), s = cs.map(c=>c%4);
-  if(n===1) return {type:1, len:1, power:cs[0]};
-  if(n===2 && r[0]===r[1]) return {type:2, len:2, power:cs[1]};
-  if(n===3 && r[0]===r[2]) return {type:3, len:3, power:cs[2]};
+  if(n===1) return {len:1, power:cs[0]};
+  if(n===2 && r[0]===r[1]) return {len:2, power:cs[1]};
+  if(n===3 && r[0]===r[2]) return {len:3, power:cs[2]};
   if(n===5){
     const flush = s.every(v=>v===s[0]);
     let straight = r.every((v,i)=>i===0 || v===r[i-1]+1) && r[4]<12;
-    if(!straight && r.join(",")==="0,1,2,11,12") straight = true; // A-2-3-4-5
-    if(straight && flush) return {type:5, rank:5, len:5, power:cs[4]};
+    if(!straight && r.join(",")==="0,1,2,11,12") straight = true;
+    if(straight && flush) return {len:5, rank:5, power:cs[4]};
     const cnt = {}; r.forEach(v=>cnt[v]=(cnt[v]||0)+1);
-    const groups = Object.entries(cnt).sort((a,b)=>b[1]-a[1] || b[0]-a[0]);
-    if(groups[0][1]===4) return {type:5, rank:4, len:5, power:+groups[0][0]*4};
-    if(groups[0][1]===3 && groups[1][1]===2) return {type:5, rank:3, len:5, power:+groups[0][0]*4};
-    if(flush) return {type:5, rank:2, len:5, power:cs[4]};
-    if(straight) return {type:5, rank:1, len:5, power:cs[4]};
+    const g = Object.entries(cnt).sort((a,b)=>b[1]-a[1] || b[0]-a[0]);
+    if(g[0][1]===4) return {len:5, rank:4, power:+g[0][0]*4};
+    if(g[0][1]===3 && g[1][1]===2) return {len:5, rank:3, power:+g[0][0]*4};
+    if(flush) return {len:5, rank:2, power:cs[4]};
+    if(straight) return {len:5, rank:1, power:cs[4]};
   }
   return null;
 }
@@ -80,18 +134,11 @@ function canBeat(nextCards, prevCards){
   return nc.power > pc.power;
 }
 
-const TOPIC = "mcsf-coder/bigtwo3d/public-table";
-const myId = "P" + Math.floor(1000 + Math.random()*9000);
-let mySeat = -1, sel = new Set();
-let state = {
-  seats: [null, null, null, null],
-  hands: [[],[],[],[]],
-  turn: 0,
-  lastCards: [],
-  lastBy: -1,
-  passes: 0,
-  winner: -1
-};
+const TOPIC = "mcsf-coder/bigtwo3d/public-table-v2";
+const myId = localStorage.getItem("bt3d_id") || ("P" + Math.floor(1000 + Math.random()*9000));
+localStorage.setItem("bt3d_id", myId);
+let mySeat = -1, sel = new Set(), lastSoundKey = "";
+let state = { seats:[null,null,null,null], hands:[[],[],[],[]], turn:0, lastCards:[], lastBy:-1, passes:0, winner:-1, pile:[], lastNote:"Waiting for play..." };
 
 const client = mqtt.connect("wss://" + "broker." + "emqx" + ".io:8084/mqtt", {clientId: myId + "_" + Date.now()});
 function pubState(){ client.publish(TOPIC, JSON.stringify({type:"STATE", state}), {retain:true}); }
@@ -100,9 +147,9 @@ function pubAct(act){ client.publish(TOPIC, JSON.stringify({type:"ACT", from:myI
 function newDeal(){
   const deck = Array.from({length:52}, (_,i)=>i).sort(()=>Math.random()-0.5);
   state.hands = [0,1,2,3].map(i=>deck.slice(i*13, (i+1)*13).sort((a,b)=>a-b));
-  state.turn = state.hands.findIndex(h=>h.includes(0));
-  if(state.turn < 0) state.turn = 0;
-  state.lastCards = []; state.lastBy = -1; state.passes = 0; state.winner = -1;
+  state.turn = Math.max(0, state.hands.findIndex(h=>h.includes(0)));
+  state.lastCards = []; state.lastBy = -1; state.passes = 0; state.winner = -1; state.pile = [];
+  state.lastNote = `New Deal! Seat ${state.turn+1} starts`;
   sel.clear(); pubState();
 }
 
@@ -111,13 +158,16 @@ function applyAction(seat, kind, cards){
   if(kind === "PASS"){
     if(!state.lastCards.length) return;
     state.passes++;
-    if(state.passes >= 3){ state.lastCards = []; state.passes = 0; state.turn = state.lastBy; }
+    state.lastNote = `Seat ${seat+1} Passed`;
+    if(state.passes >= 3){ state.lastCards = []; state.passes = 0; state.turn = state.lastBy; state.lastNote += ` • Seat ${state.turn+1} free lead!`; }
     else state.turn = (state.turn + 1) % 4;
   } else if(kind === "PLAY"){
     if(!canBeat(cards, state.lastCards)) return;
-    state.hands[seat] = state.hands[seat].filter(c=>!cards.includes(c));
-    state.lastCards = [...cards].sort((a,b)=>a-b);
-    state.lastBy = seat; state.passes = 0;
+    const sorted = [...cards].sort((a,b)=>a-b);
+    state.hands[seat] = state.hands[seat].filter(c=>!sorted.includes(c));
+    state.lastCards = sorted; state.lastBy = seat; state.passes = 0;
+    state.pile.push({seat, cards:sorted});
+    state.lastNote = `Seat ${seat+1} played: ${sorted.map(cardLabel).join(" ")}`;
     if(state.hands[seat].length === 0) state.winner = seat;
     else state.turn = (state.turn + 1) % 4;
   }
@@ -125,21 +175,15 @@ function applyAction(seat, kind, cards){
 }
 
 function runBotIfNeeded(){
-  const s = state.turn, occupant = state.seats[s];
-  if(state.winner !== -1 || !occupant || !occupant.startsWith("BOT")) return;
+  const s = state.turn, occ = state.seats[s];
+  if(state.winner !== -1 || !occ || !occ.startsWith("BOT")) return;
   setTimeout(()=>{
     if(state.turn !== s || state.winner !== -1) return;
     const h = state.hands[s];
-    for(const c of h){
-      if(canBeat([c], state.lastCards)){ applyAction(s, "PLAY", [c]); return; }
-    }
-    for(let i=0;i<h.length-1;i++){
-      if(((h[i]/4)|0)===((h[i+1]/4)|0) && canBeat([h[i],h[i+1]], state.lastCards)){
-        applyAction(s, "PLAY", [h[i],h[i+1]]); return;
-      }
-    }
+    for(const c of h) if(canBeat([c], state.lastCards)){ applyAction(s, "PLAY", [c]); return; }
+    for(let i=0;i<h.length-1;i++) if(((h[i]/4)|0)===((h[i+1]/4)|0) && canBeat([h[i],h[i+1]], state.lastCards)){ applyAction(s, "PLAY", [h[i],h[i+1]]); return; }
     applyAction(s, "PASS", []);
-  }, 650);
+  }, 750);
 }
 
 function renderUI(){
@@ -153,10 +197,16 @@ function renderUI(){
     seatsEl.appendChild(d);
   }
   const info = document.getElementById("info");
-  if(state.winner !== -1) info.textContent = `🏆 Seat ${state.winner+1} (${state.seats[state.winner]}) Wins!`;
-  else info.textContent = `${mySeat>=0?"You: S"+(mySeat+1):"Tap Open Seat"} • Turn: S${state.turn+1}`;
+  info.textContent = state.winner!==-1 ? `🏆 Seat ${state.winner+1} Wins!` : `${mySeat>=0?"You: S"+(mySeat+1):"Tap Open Seat"} • Turn: S${state.turn+1}`;
+  banner.textContent = state.lastNote || "Waiting for play...";
 
-  renderTable3D(state.lastCards);
+  const sk = state.pile.length + ":" + state.lastNote;
+  if(sk !== lastSoundKey && state.lastNote && !state.lastNote.startsWith("New Deal")){
+    lastSoundKey = sk;
+    playCardSound(state.lastCards, state.lastNote.includes("Passed"));
+  }
+
+  renderPile3D(state.pile);
   const handEl = document.getElementById("hand"); handEl.innerHTML = "";
   const myHand = mySeat >= 0 ? (state.hands[mySeat] || []) : [];
   myHand.forEach(id=>{
@@ -180,32 +230,15 @@ client.on("connect", ()=>{
 
 client.on("message", (_, buf)=>{
   const msg = JSON.parse(buf.toString());
-  if(msg.type === "STATE"){
-    state = msg.state;
-    mySeat = state.seats.indexOf(myId);
-    renderUI();
-    if(mySeat === 0) runBotIfNeeded();
-  } else if(msg.type === "ACT" && mySeat === 0){
-    applyAction(msg.seat, msg.kind, msg.cards);
-  }
+  if(msg.type === "STATE"){ state = msg.state; mySeat = state.seats.indexOf(myId); renderUI(); if(mySeat === 0) runBotIfNeeded(); }
+  else if(msg.type === "ACT" && mySeat === 0){ applyAction(msg.seat, msg.kind, msg.cards); }
+  else if(msg.type === "EMO"){ spawnEmoji(msg.seat, msg.em); }
 });
 
-document.getElementById("b-play").onclick = ()=>{
-  if(mySeat < 0 || !sel.size) return;
-  const cards = [...sel]; sel.clear();
-  if(mySeat === 0) applyAction(0, "PLAY", cards); else pubAct({seat:mySeat, kind:"PLAY", cards});
-};
-document.getElementById("b-pass").onclick = ()=>{
-  if(mySeat < 0) return;
-  sel.clear();
-  if(mySeat === 0) applyAction(0, "PASS", []); else pubAct({seat:mySeat, kind:"PASS", cards:[]});
-};
+document.getElementById("b-play").onclick = ()=>{ if(mySeat<0||!sel.size) return; const cards=[...sel]; sel.clear(); mySeat===0?applyAction(0,"PLAY",cards):pubAct({seat:mySeat,kind:"PLAY",cards}); };
+document.getElementById("b-pass").onclick = ()=>{ if(mySeat<0) return; sel.clear(); mySeat===0?applyAction(0,"PASS",[]):pubAct({seat:mySeat,kind:"PASS",cards:[]}); };
 document.getElementById("b-clear").onclick = ()=>{ sel.clear(); renderUI(); };
-document.getElementById("b-bot").onclick = ()=>{
-  const open = state.seats.findIndex(s=>!s);
-  if(open !== -1){ state.seats[open] = "BOT" + (open+1); pubState(); }
-};
+document.getElementById("b-bot").onclick = ()=>{ const open=state.seats.findIndex(s=>!s); if(open!==-1){ state.seats[open]="BOT"+(open+1); pubState(); } };
 document.getElementById("b-new").onclick = newDeal;
-
 window.addEventListener("resize", ()=>{ cam.aspect=innerWidth/innerHeight; cam.updateProjectionMatrix(); renderer.setSize(innerWidth,innerHeight); });
 (function animate(){ requestAnimationFrame(animate); renderer.render(scene, cam); })();
