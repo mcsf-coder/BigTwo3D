@@ -179,7 +179,7 @@ function applyAction(seat, kind, cards){
     state.lastNote = `Seat ${seat+1}: ${sorted.map(cardLabel).join(" ")}`;
     if(state.hands[seat].length === 0){
       state.winner = seat;
-      if(!state.scores) state.scores =;
+      if(!state.scores) state.scores = new Array(4).fill(0);
       let won = 0;
       for(let i=0;i<4;i++) if(i!==seat){
         const rem = state.hands[i].length;
