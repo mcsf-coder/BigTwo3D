@@ -198,7 +198,7 @@ function renderUI(){
     const d = document.createElement("div");
     d.className = "seat" + (state.turn===i?" turn":"") + (i===mySeat?" me":"");
     d.innerHTML = `<b>S${i+1}: ${i===mySeat?"YOU":occ}</b><br>${state.hands[i]?.length||0} cards`;
-    d.onclick = ()=>{ if(!state.seats[i]){ state.seats[i]=myId; mySeat=i; if(!state.hands[0].length) newDeal(); else pubState(); } };
+    d.onclick = ()=>{ if(i===mySeat){ state.seats[i]=null; mySeat=-1; sel.clear(); pubState(); } else if(!state.seats[i]){ if(mySeat>=0) state.seats[mySeat]=null; state.seats[i]=myId; mySeat=i; if(!state.hands[0].length) newDeal(); else pubState(); } };
     seatsEl.appendChild(d);
   }
   const info = document.getElementById("info");
