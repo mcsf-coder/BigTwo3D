@@ -216,7 +216,7 @@ function spawnEmoji(seat, em){
 function toggleScoreboard(){
   const m = document.getElementById("sb-modal");
   if(m.style.display==="block"){ m.style.display="none"; return; }
-  const rows = [0,1,2,3].map(i=>({i, name:i===mySeat?"YOU":(state.seats[i]||"Open"), sc:(state.scores||new Array(4).fill(0))[i]||0})).sort((a,b)=>b.sc-a.sc);
+  const rows = Array.from({length:4},(_,i)=>i).map(i=>({i, name:i===mySeat?"YOU":(state.seats[i]||"Open"), sc:(state.scores||new Array(4).fill(0))[i]||0})).sort((a,b)=>b.sc-a.sc);
   m.innerHTML = `<div style="display:flex;justify-content:space-between;margin-bottom:10px"><b style="font-size:18px;color:#fde047">📊 SCOREBOARD</b><button onclick="document.getElementById('sb-modal').style.display='none'" style="background:#dc2626">X</button></div>` +
     rows.map((r,idx)=>`<div style="display:flex;justify-content:space-between;padding:8px;border-bottom:1px solid #334155;font-size:16px"><span>${["🥇","🥈","🥉","4️⃣"][idx]} S${r.i+1} (${r.name})</span><b>⭐ ${r.sc}</b></div>`).join("");
   m.style.display = "block";
