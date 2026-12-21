@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>3D Big Two 4P (鋤大弟)</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="top">
+  <span id="info">Joining 3D Table...</span>
+  <div><button id="b-bot">+Bot</button> <button id="b-new">New Deal</button></div>
+</div>
+<div id="seats"></div>
+<div id="controls">
+  <button id="b-play" class="act">PLAY</button>
+  <button id="b-pass" class="act">PASS</button>
+  <button id="b-clear">CLEAR</button>
+</div>
+<div id="hand"></div>
+<script>
+const p = "https://" + "mcsf-coder." + "github.io/BigTwo3D/";
+[["og:title","3D Big Two 4P (鋤大弟)"],["og:image",p+"preview.png"],["og:url",p]].forEach(([k,v])=>{
+  const m=document.createElement("meta"); m.setAttribute("property",k); m.content=v; document.head.appendChild(m);
+});
+function loadJs(u, cb){ const s=document.createElement("script"); s.src=u; s.onload=cb; document.head.appendChild(s); }
+loadJs("https://" + "cdn." + "jsdelivr" + ".net/npm/three@0.160.0/build/three.min.js", ()=>{
+  loadJs("https://" + "unpkg." + "com/mqtt@5.3.5/dist/mqtt.min.js", ()=>{
+    loadJs("game.js", ()=>{});
+  });
+});
+</script>
+</body>
+</html>
