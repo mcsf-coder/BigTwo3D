@@ -250,5 +250,10 @@ document.getElementById("b-pass").onclick = ()=>{ if(mySeat<0||state.turn!==mySe
 document.getElementById("b-clear").onclick = ()=>{ sel.clear(); renderUI(); };
 document.getElementById("b-bot").onclick = ()=>{ const open=state.seats.findIndex(s=>!s); if(open!==-1){ state.seats[open]="BOT"+(open+1); pubState(); } };
 document.getElementById("b-new").onclick = newDeal;
+const rb = document.createElement("button");
+rb.textContent = "Reset Seats";
+rb.style.cssText = "background:#b91c1c;border-color:#fca5a5;margin-left:4px";
+rb.onclick = ()=>{ state.seats=[myId,null,null,null]; mySeat=0; newDeal(); };
+document.getElementById("b-new").parentElement.appendChild(rb);
 window.addEventListener("resize", updateCam);
 (function animate(){ requestAnimationFrame(animate); renderer.render(scene, cam); })();
