@@ -17,6 +17,10 @@ const emoBar = document.createElement("div");
 emoBar.style.cssText = "position:fixed;bottom:212px;left:0;right:0;display:flex;justify-content:center;gap:6px;z-index:15";
 document.body.appendChild(emoBar);
 
+const winBox = document.createElement("div");
+winBox.style.cssText = "display:none;position:fixed;top:36%;left:50%;transform:translate(-50%,-50%);background:rgba(15,23,42,.92);color:#fde047;border:3px solid #facc15;border-radius:18px;padding:18px 26px;font:900 28px sans-serif;text-align:center;box-shadow:0 12px 35px rgba(0,0,0,.75);z-index:35;pointer-events:none";
+document.body.appendChild(winBox);
+let celebratedWin = -1;
 const banner = document.createElement("div");
 banner.style.cssText = "position:fixed;top:124px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.72);color:#fde047;padding:5px 12px;border-radius:99px;font:bold 13px sans-serif;border:1px solid #facc15;z-index:14;white-space:nowrap;pointer-events:none";
 banner.textContent = "Connecting...";
@@ -213,9 +217,20 @@ function renderUI(){
     seatsEl.appendChild(d);
   }
   const info = document.getElementById("info");
-  if(state.winner !== -1) info.textContent = `🏆 Seat ${state.winner+1} Wins!`;
-  else if(mySeat < 0) info.textContent = `Tap an Open Seat • Turn: S${state.turn+1}`;
-  else info.textContent = state.turn === mySeat ? `🟢 YOUR TURN (S${mySeat+1})!` : `⏳ Wait for S${state.turn+1} (You: S${mySeat+1})`;
+  if(state.winner !== -1){
+    const wName = state.winner===mySeat ? "YOU" : (state.seats[state.winner] || `Seat ${state.winner+1}`);
+    info.textContent = `🏆 Seat ${state.winner+1} Wins!`;
+    winBox.innerHTML = `🎉👑 CONGRATS! 👑🎉<br><span style="font-size:34px;color:#fff">SEAT ${state.winner+1} (${wName})</span><br><span style="font-size:18px;color:#4ade80">WINS THE ROUND! 🔥👏</span>`;
+    winBox.style.display = "block";
+    if(celebratedWin !== state.pile.length){
+      celebratedWin = state.pile.length;
+      ["🎉","👑","🔥","👏","🥳"].forEach((em, idx)=>setTimeout(()=>spawnEmoji(state.winner, em), idx*220));
+    }
+  } else {
+    winBox.style.display = "none";
+    celebratedWin = -1;
+    info.textContent = state.turn === mySeat ? `🟢 YOUR TURN (S${mySeat+1})!` : `⏳ Wait for S${state.turn+1} (${mySeat>=0?"You: S"+(mySeat+1):"Tap Open Seat"})`;
+  }
   banner.textContent = state.lastNote || "Waiting for play...";
 
   const sk = state.pile.length + ":" + state.lastNote;
